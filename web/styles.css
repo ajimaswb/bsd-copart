@@ -472,3 +472,9 @@ legend{font-size:11.5px;font-weight:600;color:var(--muted);margin-bottom:10px;pa
 
 td.omzet{font-weight:600;white-space:nowrap}
 .rcard .m b.omzet{color:var(--ink);font-weight:600}
+
+/* Bar heights: scale inside the space above the label, never shrink */
+.bar .colwrap{flex:1;min-height:0;width:100%;display:flex;align-items:flex-end;justify-content:center}
+.bar .col{flex-shrink:0}
+
+.mini4 > .mini:nth-child(3):last-child{grid-column:1/-1}

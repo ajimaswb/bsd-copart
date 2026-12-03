@@ -176,7 +176,7 @@ function renderProg(){
   const subText=sel?"Menampilkan "+sel+". Klik batangnya lagi untuk kembali ke semua program.":(S.progMetric==="capai"?"Total tercapai dibanding target yang dijanjikan tiap program. Klik batang untuk melihat satu program.":"Rata-rata survei kepuasan tiap program. Klik batang untuk melihat satu program.");
   card.replaceChildren(head,el("p",{class:"sub",style:"margin:0",text:subText}),
     el("div",{class:"bars"},items.map(it=>el("button",{type:"button",class:"bar"+(isHi(it)?" hi":""),"aria-pressed":String(it.p===sel),title:it.p===sel?"Klik untuk kembali ke semua program":it.p+": "+fmtPct(it.v)+"% · "+it.n+" copart",onclick:()=>{S.fProgram=S.fProgram===it.p?"":it.p;renderAll()}},
-      el("div",{class:"col",style:"height:"+Math.max(4,it.v/max*100)+"%"},el("span",{class:"v",text:fmtPct(it.v)+"%"})),
+      el("div",{class:"colwrap"},el("div",{class:"col",style:"height:"+Math.max(4,it.v/max*100)+"%"},el("span",{class:"v",text:fmtPct(it.v)+"%"}))),
       el("span",{class:"lbl",text:it.p})))));
 }
 
@@ -202,30 +202,26 @@ function renderMini(){
   const surveyed=rows.filter(r=>num(r.kepuasan)!=null).sort((a,b)=>b.kepuasan-a.kepuasan);
   const hi=surveyed[0],lo=surveyed.length>1?surveyed[surveyed.length-1]:null;
   const late=rows.filter(r=>status(r)==="late").sort((a,b)=>lateDays(b)-lateDays(a));
-  const done=rows.filter(finished);const miss=done.filter(r=>!docsComplete(r));
   const mini=(label,act,big,who)=>el("article",{class:"card mini"},el("div",{class:"ch"},el("h3",{text:label}),act?arrowBtn(label,act):null),el("div",{class:"big",text:big}),el("div",{class:"who",text:who}));
   $("#mini4").replaceChildren(
     mini("Kepuasan tertinggi",hi?()=>openSheet(hi.id):null,hi?fmtPct(hi.kepuasan)+"%":"–",hi?hi.nama:"Belum ada survei"),
     mini("Kepuasan terendah",lo?()=>openSheet(lo.id):null,lo?fmtPct(lo.kepuasan)+"%":"–",lo?lo.nama:"Perlu minimal 2 survei"),
-    mini("Program late",()=>{S.tab="late";renderFollow();$("#tindak").scrollIntoView()},String(late.length),late[0]?"Terlama: "+late[0].nama+" ("+lateDays(late[0])+" hari)":"Tidak ada program telat"),
-    mini("Dokumen belum lengkap",()=>{S.tab="docs";renderFollow();$("#tindak").scrollIntoView()},String(miss.length),done.length?"Dari "+done.length+" program selesai":"Belum ada program selesai"));
+    mini("Program late",()=>{S.tab="late";renderFollow();$("#tindak").scrollIntoView()},String(late.length),late[0]?"Terlama: "+late[0].nama+" ("+lateDays(late[0])+" hari)":"Tidak ada program telat"));
 }
 
 function renderFollow(){
   const rows=scoped();
   const soon=rows.filter(r=>status(r)==="progress"&&r.selesai&&daysBetween(TODAY,r.selesai)<=60).sort((a,b)=>a.selesai.localeCompare(b.selesai));
   const late=rows.filter(r=>status(r)==="late").sort((a,b)=>lateDays(b)-lateDays(a));
-  const docs=rows.filter(r=>finished(r)&&!docsComplete(r)).sort((a,b)=>(a.tglSelesaiAktual||"").localeCompare(b.tglSelesaiAktual||""));
-  $("#cSoon").textContent=soon.length;$("#cLate").textContent=late.length;$("#cDocs").textContent=docs.length;
-  [["soon","#tabSoon"],["late","#tabLate"],["docs","#tabDocs"]].forEach(([k,id])=>$(id).setAttribute("aria-selected",S.tab===k));
-  const list=S.tab==="soon"?soon:S.tab==="late"?late:docs;const ul=$("#followList");
-  const emptyMsg={soon:"Tidak ada program on progress yang jatuh tempo dalam 60 hari.",late:"Tidak ada program yang telat.",docs:"Semua program selesai sudah lengkap dokumennya."}[S.tab];
+  $("#cSoon").textContent=soon.length;$("#cLate").textContent=late.length;
+  [["soon","#tabSoon"],["late","#tabLate"]].forEach(([k,id])=>$(id).setAttribute("aria-selected",S.tab===k));
+  if(S.tab!=="soon")S.tab="late";const list=S.tab==="soon"?soon:late;const ul=$("#followList");
+  const emptyMsg={soon:"Tidak ada program on progress yang jatuh tempo dalam 60 hari.",late:"Tidak ada program yang telat."}[S.tab];
   if(!list.length){ul.replaceChildren(el("li",{class:"empty-mini"},emptyMsg));return}
   ul.replaceChildren(...list.slice(0,9).map(r=>{
     let right;
     if(S.tab==="soon"){const d=daysBetween(TODAY,r.selesai);right=el("div",{class:"when"},el("b",{text:d===0?"Hari ini":d+" hari lagi"}),fmtDate(r.selesai))}
-    else if(S.tab==="late")right=el("div",{class:"when late"},el("b",{text:"Telat "+lateDays(r)+" hari"}),finished(r)?"Selesai "+fmtDate(r.tglSelesaiAktual):"Belum selesai");
-    else right=docChips(r);
+    else right=el("div",{class:"when late"},el("b",{text:"Telat "+lateDays(r)+" hari"}),finished(r)?"Selesai "+fmtDate(r.tglSelesaiAktual):"Belum selesai");
     return el("li",null,el("button",{class:"fitem",type:"button",onclick:()=>openSheet(r.id)},el("div",{class:"who"},el("b",{text:r.nama}),el("span",{text:[r.program,people(r)].filter(Boolean).join(" · ")})),right));
   }));
   if(list.length>9)ul.append(el("li",{class:"empty-mini",text:"+"+(list.length-9)+" copart lainnya ada di daftar di bawah."}));
@@ -632,7 +628,6 @@ $("#fStatus").addEventListener("change",e=>{S.fStatus=e.target.value;renderTable
 $("#fSort").addEventListener("change",e=>{const [k,d]=e.target.value.split(":");S.sort={k,d:Number(d)};renderTable()});
 $("#fQ").addEventListener("input",e=>{S.fQ=e.target.value;renderTable()});
 $("#tabSoon").addEventListener("click",()=>{S.tab="soon";renderFollow()});
-$("#tabDocs").addEventListener("click",()=>{S.tab="docs";renderFollow()});
 $("#tabLate").addEventListener("click",()=>{S.tab="late";renderFollow()});
 document.querySelectorAll("th button").forEach(b=>b.addEventListener("click",()=>{const k=b.dataset.sort;S.sort=S.sort.k===k?{k,d:-S.sort.d}:{k,d:k==="kepuasan"||k==="target"||k==="omzetRp"?-1:1};syncSortSelect();renderTable()}));
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&ddOpen){ddClose(true);return}if(e.key==="Escape"){if(draft)closeSheet(true);else if(panelOpen)closePanel();closeMenu()}});
