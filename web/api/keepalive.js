@@ -9,9 +9,14 @@ export default async function handler(req, res) {
   const started = Date.now();
   const out = { at: new Date().toISOString() };
   try {
-    // Query ke tabel lewat REST: diproses oleh database (ditolak RLS untuk anon, tanpa data keluar).
-    const r = await fetch(SUPABASE_URL + "/rest/v1/copart?select=id&limit=1", { headers });
+    // Panggil fungsi keepalive(): mencatat waktu ping di tabel heartbeat (aktivitas database nyata).
+    const r = await fetch(SUPABASE_URL + "/rest/v1/rpc/keepalive", {
+      method: "POST",
+      headers: { ...headers, "Content-Type": "application/json" },
+      body: "{}",
+    });
     out.database = r.status;
+    if (r.ok) out.lastPing = await r.json();
     const a = await fetch(SUPABASE_URL + "/auth/v1/health", { headers });
     out.auth = a.status;
   } catch (e) {
@@ -19,5 +24,5 @@ export default async function handler(req, res) {
   }
   out.ms = Date.now() - started;
   res.setHeader("Cache-Control", "no-store");
-  res.status(out.error ? 502 : 200).json(out);
+  res.status(out.error || out.database !== 200 ? 502 : 200).json(out);
 }

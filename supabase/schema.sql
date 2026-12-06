@@ -119,3 +119,26 @@ create policy dokumen_delete on storage.objects for delete to authenticated
 insert into public.members (email, nama, role, created_by)
 values ('admin@contoh.co.id', 'Nama Admin', 'admin', 'setup')
 on conflict (email) do nothing;
+
+-- ---------- Keep-alive (dipanggil Vercel Cron setiap hari) ----------
+-- Supabase paket gratis mem-pause project yang tidak aktif 7 hari.
+create table if not exists public.heartbeat (
+  id        int primary key default 1 check (id = 1),
+  last_ping timestamptz not null default now(),
+  pings     bigint not null default 0
+);
+alter table public.heartbeat enable row level security;
+revoke all on public.heartbeat from anon, authenticated;
+insert into public.heartbeat (id) values (1) on conflict (id) do nothing;
+
+create or replace function public.keepalive()
+returns timestamptz
+language sql
+volatile
+security definer
+set search_path = ''
+as $$
+  update public.heartbeat set last_ping = now(), pings = pings + 1 where id = 1 returning last_ping
+$$;
+revoke all on function public.keepalive() from public;
+grant execute on function public.keepalive() to anon, authenticated;
